@@ -27,6 +27,7 @@ private:
     prs_rx_config d_cfg;
     float d_max_residual_rms;
     std::vector<float> d_freq;
+    std::vector<float> d_freq_without_dc;
     void handle_channel(pmt::pmt_t msg);
 };
 

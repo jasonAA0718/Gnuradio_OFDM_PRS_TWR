@@ -22,11 +22,22 @@ public:
                                int active_bins,
                                int prs_symbols,
                                uint32_t seed,
-                               int mc_ds_gold_code_id);
+                               int mc_ds_gold_code_id,
+                               bool ordered_interpolation,
+                               bool exclude_dc);
     ~prs_channel_estimator_impl() override = default;
 
 private:
+    struct pilot_neighbors {
+        int left;
+        int right;
+        float right_weight;
+    };
+
     prs_rx_config d_cfg;
+    bool d_exclude_dc;
+    std::vector<bool> d_pilot_mask;
+    std::vector<pilot_neighbors> d_data_neighbors;
     std::vector<gr_complex> d_symbol_channels;
     std::vector<gr_complex> d_full_channel;
     std::vector<gr_complex> d_channel;

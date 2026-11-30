@@ -60,3 +60,6 @@ set_tests_properties(qa_prs_position_logging PROPERTIES ENVIRONMENT "XDG_CACHE_H
 
 GR_ADD_TEST(qa_prs_anchor_cfo ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_prs_anchor_cfo.py)
 set_tests_properties(qa_prs_anchor_cfo PROPERTIES ENVIRONMENT "XDG_CACHE_HOME=/tmp")
+
+GR_ADD_TEST(qa_prs_rx_experiments ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_prs_rx_experiments.py)
+set_tests_properties(qa_prs_rx_experiments PROPERTIES ENVIRONMENT "XDG_CACHE_HOME=/tmp")

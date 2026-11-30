@@ -3,12 +3,15 @@ label: PRS Channel Estimator
 category: '[ofdm_prs_ranging]'
 templates:
   imports: from gnuradio import ofdm_prs_ranging
-  make: ofdm_prs_ranging.prs_channel_estimator(${samp_rate})
+  make: ofdm_prs_ranging.prs_channel_estimator(${samp_rate}, ${ordered_interpolation}, ${exclude_dc})
 parameters:
 - {id: samp_rate, label: Sample Rate, dtype: real, default: 10e6}
+- {id: ordered_interpolation, label: Ordered Frequency Interpolation, dtype: bool, default: 'False'}
+- {id: exclude_dc, label: Exclude RX DC Pilot, dtype: bool, default: 'False'}
 inputs:
 - {label: symbols_in, domain: message}
 outputs:
 - {label: channel_out, domain: message}
 - {label: event_out, domain: message, optional: true}
+- {label: data_diagnostics_out, domain: message, optional: true}
 file_format: 1

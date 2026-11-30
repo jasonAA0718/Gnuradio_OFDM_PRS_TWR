@@ -25,6 +25,12 @@ public:
                      float zc_threshold = 0.35f,
                      bool expect_response = false,
                      int channel_id = 0);
+    static sptr make(double samp_rate,
+                     float preamble_threshold,
+                     float zc_threshold,
+                     bool expect_response,
+                     int channel_id,
+                     bool pre_fft_cfo);
 };
 
 } // namespace ofdm_prs_ranging

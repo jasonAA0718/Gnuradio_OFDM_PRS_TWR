@@ -64,6 +64,11 @@ inline bool mc_ds_is_data_bin(int native_fft_bin)
     return native_fft_bin % mc_ds_bin_period == mc_ds_data_bin_remainder;
 }
 
+inline bool mc_ds_is_rx_pilot(int native_fft_bin, bool exclude_dc)
+{
+    return !mc_ds_is_data_bin(native_fft_bin) && (!exclude_dc || native_fft_bin != 0);
+}
+
 inline int mc_ds_data_index(int native_fft_bin)
 {
     return native_fft_bin / mc_ds_bin_period;

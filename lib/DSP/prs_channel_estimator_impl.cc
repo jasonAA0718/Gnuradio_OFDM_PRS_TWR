@@ -26,12 +26,21 @@ constexpr double pi = 3.141592653589793238462643383279502884;
 
 prs_channel_estimator::sptr prs_channel_estimator::make(double samp_rate)
 {
+    return make(samp_rate, false, false);
+}
+
+prs_channel_estimator::sptr prs_channel_estimator::make(double samp_rate,
+                                                        bool ordered_interpolation,
+                                                        bool exclude_dc)
+{
     return gnuradio::make_block_sptr<prs_channel_estimator_impl>(samp_rate,
                                                                  phy::fft_len,
                                                                  phy::active_bins,
                                                                  phy::prs_symbols,
                                                                  phy::seed,
-                                                                 phy::mc_ds_gold_code_id);
+                                                                 phy::mc_ds_gold_code_id,
+                                                                 ordered_interpolation,
+                                                                 exclude_dc);
 }
 
 prs_channel_estimator_impl::prs_channel_estimator_impl(double samp_rate,
@@ -39,10 +48,13 @@ prs_channel_estimator_impl::prs_channel_estimator_impl(double samp_rate,
                                                        int active_bins,
                                                        int prs_symbols,
                                                        uint32_t seed,
-                                                       int mc_ds_gold_code_id)
+                                                       int mc_ds_gold_code_id,
+                                                       bool ordered_interpolation,
+                                                       bool exclude_dc)
     : gr::block("prs_channel_estimator",
                 gr::io_signature::make(0, 0, 0),
-                gr::io_signature::make(0, 0, 0))
+                gr::io_signature::make(0, 0, 0)),
+      d_exclude_dc(exclude_dc)
 {
     d_cfg.samp_rate = samp_rate;
     d_cfg.fft_len = fft_len;
@@ -60,11 +72,48 @@ prs_channel_estimator_impl::prs_channel_estimator_impl(double samp_rate,
     }
     d_symbol_channels.resize(static_cast<size_t>(prs_symbols * active_bins));
     d_full_channel.resize(static_cast<size_t>(active_bins));
-    d_channel.resize(mc_ds_pilot_bin_count);
+    d_pilot_mask.resize(active_bins);
+    for (int bin = 0; bin < active_bins; ++bin) {
+        d_pilot_mask[bin] = mc_ds_is_rx_pilot(mc_ds_ordered_to_native_bin(bin), exclude_dc);
+    }
+
+    d_data_neighbors.reserve(mc_ds_data_bin_count);
+    for (int q = 0; q < mc_ds_data_bin_count; ++q) {
+        const int native = q * mc_ds_bin_period + mc_ds_data_bin_remainder;
+        const int ordered = mc_ds_native_to_ordered_bin(native);
+        const int legacy_left = mc_ds_native_to_ordered_bin(native - 1);
+        if (!ordered_interpolation) {
+            const int right = native == fft_len - 1
+                                  ? legacy_left
+                                  : mc_ds_native_to_ordered_bin(native + 1);
+            d_data_neighbors.push_back({legacy_left, right, right == legacy_left ? 0.0f : 0.5f});
+            continue;
+        }
+
+        int left = ordered - 1;
+        while (left >= 0 && !d_pilot_mask[left]) {
+            --left;
+        }
+        int right = ordered + 1;
+        while (right < active_bins && !d_pilot_mask[right]) {
+            ++right;
+        }
+        if (right == active_bins) {
+            d_data_neighbors.push_back({left, left, 0.0f});
+        } else if (left < 0) {
+            d_data_neighbors.push_back({right, right, 0.0f});
+        } else {
+            const float weight = static_cast<float>(ordered - left) / (right - left);
+            d_data_neighbors.push_back({left, right, weight});
+        }
+    }
+
+    d_channel.resize(mc_ds_pilot_bin_count - static_cast<size_t>(exclude_dc));
     d_channel_energy.resize(static_cast<size_t>(active_bins));
     message_port_register_in(pmt::mp("symbols_in"));
     message_port_register_out(pmt::mp("channel_out"));
     message_port_register_out(pmt::mp("event_out"));
+    message_port_register_out(pmt::mp("data_diagnostics_out"));
     set_msg_handler(pmt::mp("symbols_in"),
                     [this](pmt::pmt_t msg) { handle_symbols(msg); });
 }
@@ -94,10 +143,9 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
             const size_t idx = static_cast<size_t>(sym * d_cfg.active_bins + ordered_bin);
             const int native_bin = mc_ds_ordered_to_native_bin(ordered_bin);
             d_symbol_channels[idx] =
-                mc_ds_is_data_bin(native_bin)
-                    ? gr_complex(0.0f, 0.0f)
-                    : symbols[idx] /
-                          mc_ds_pilot(sym, native_bin, d_cfg.mc_ds_gold_code_id);
+                d_pilot_mask[ordered_bin]
+                    ? symbols[idx] / mc_ds_pilot(sym, native_bin, d_cfg.mc_ds_gold_code_id)
+                    : gr_complex(0.0f, 0.0f);
         }
     }
 
@@ -106,8 +154,7 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
     double next_power = 0.0;
     for (int sym = 0; sym + 1 < d_cfg.prs_symbols; ++sym) {
         for (int ordered_bin = 0; ordered_bin < d_cfg.active_bins; ++ordered_bin) {
-            const int native_bin = mc_ds_ordered_to_native_bin(ordered_bin);
-            if (mc_ds_is_data_bin(native_bin)) {
+            if (!d_pilot_mask[ordered_bin]) {
                 continue;
             }
             const size_t first =
@@ -153,8 +200,7 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
     for (int sym = 0; sym < d_cfg.prs_symbols; ++sym) {
         const auto rotation = symbol_rotations[static_cast<size_t>(sym)];
         for (int ordered_bin = 0; ordered_bin < d_cfg.active_bins; ++ordered_bin) {
-            const int native_bin = mc_ds_ordered_to_native_bin(ordered_bin);
-            if (mc_ds_is_data_bin(native_bin)) {
+            if (!d_pilot_mask[ordered_bin]) {
                 continue;
             }
             const size_t idx = static_cast<size_t>(sym * d_cfg.active_bins + ordered_bin);
@@ -169,8 +215,7 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
     double error_power = 0.0;
     size_t compact_index = 0;
     for (int ordered_bin = 0; ordered_bin < d_cfg.active_bins; ++ordered_bin) {
-        const int native_bin = mc_ds_ordered_to_native_bin(ordered_bin);
-        if (mc_ds_is_data_bin(native_bin)) {
+        if (!d_pilot_mask[ordered_bin]) {
             continue;
         }
         auto& h = d_full_channel[static_cast<size_t>(ordered_bin)];
@@ -181,12 +226,15 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
                                 d_cfg.prs_symbols * std::norm(h);
         error_power += std::max(0.0, residual);
     }
-    signal_power /= mc_ds_pilot_bin_count;
-    error_power /= static_cast<double>(mc_ds_pilot_bin_count * d_cfg.prs_symbols);
+    signal_power /= d_channel.size();
+    error_power /= static_cast<double>(d_channel.size() * d_cfg.prs_symbols);
     const double snr = 10.0 * std::log10((signal_power + 1e-12) / (error_power + 1e-12));
 
     std::array<uint8_t, mc_ds_data_bin_count> scrambled_bits{};
     std::array<uint8_t, prs_payload_data_bits> decoded_bits{};
+    const auto diagnostics_port = pmt::mp("data_diagnostics_out");
+    const bool report_data = !pmt::is_null(message_subscribers(diagnostics_port));
+    std::array<gr_complex, mc_ds_data_bin_count> data_channel{};
     double margin_sum = 0.0;
     for (int q = 0; q < mc_ds_data_bin_count; ++q) {
         const int native_bin = q * mc_ds_bin_period + mc_ds_data_bin_remainder;
@@ -199,11 +247,16 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
         }
         combined /= static_cast<float>(d_cfg.prs_symbols);
 
-        const int left_ordered = mc_ds_native_to_ordered_bin(native_bin - 1);
-        gr_complex h = d_full_channel[static_cast<size_t>(left_ordered)];
-        if (native_bin != mc_ds_fft_len - 1) {
-            const int right_ordered = mc_ds_native_to_ordered_bin(native_bin + 1);
-            h = 0.5f * (h + d_full_channel[static_cast<size_t>(right_ordered)]);
+        const auto& neighbors = d_data_neighbors[q];
+        gr_complex h = d_full_channel[neighbors.left];
+        if (neighbors.left != neighbors.right) {
+            const auto right = d_full_channel[neighbors.right];
+            h = neighbors.right_weight == 0.5f
+                    ? 0.5f * (h + right)
+                    : (1.0f - neighbors.right_weight) * h + neighbors.right_weight * right;
+        }
+        if (report_data) {
+            data_channel[q] = h;
         }
         const float h_power = std::norm(h);
         const gr_complex equalized =
@@ -263,8 +316,9 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
                          pmt::from_double(prs_channel_cfo_hz - unwrap_reference_hz));
     meta = pmt::dict_add(
         meta, pmt::mp("channel_coherence"), pmt::from_double(channel_coherence));
+    meta = pmt::dict_add(meta, pmt::mp("rx_dc_excluded"), pmt::from_bool(d_exclude_dc));
     meta = pmt::dict_add(
-        meta, pmt::mp("channel_bins"), pmt::from_long(mc_ds_pilot_bin_count));
+        meta, pmt::mp("channel_bins"), pmt::from_long(d_channel.size()));
     meta = pmt::dict_add(meta, pmt::mp("mc_ds_enabled"), pmt::PMT_T);
     meta = pmt::dict_add(
         meta, pmt::mp("mc_ds_code_length"), pmt::from_long(d_cfg.prs_symbols));
@@ -278,6 +332,14 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
     const auto output = pmt::cons(meta, pmt::init_c32vector(d_channel.size(), d_channel));
     message_port_pub(pmt::mp("event_out"), pmt::cons(meta, pmt::PMT_NIL));
     message_port_pub(pmt::mp("channel_out"), output);
+    if (report_data) {
+        auto diagnostics = pmt::dict_add(
+            meta, pmt::mp("decoded_bits"),
+            pmt::init_u8vector(decoded_bits.size(), decoded_bits.data()));
+        message_port_pub(diagnostics_port,
+                         pmt::cons(diagnostics, pmt::init_c32vector(
+                             data_channel.size(), data_channel.data())));
+    }
 }
 
 } // namespace ofdm_prs_ranging

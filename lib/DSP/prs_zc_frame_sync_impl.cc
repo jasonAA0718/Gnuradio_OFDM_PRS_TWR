@@ -66,6 +66,16 @@ prs_zc_frame_sync::sptr prs_zc_frame_sync::make(double samp_rate,
                                                 bool expect_response,
                                                 int channel_id)
 {
+    return make(samp_rate, preamble_threshold, zc_threshold, expect_response, channel_id, false);
+}
+
+prs_zc_frame_sync::sptr prs_zc_frame_sync::make(double samp_rate,
+                                                float preamble_threshold,
+                                                float zc_threshold,
+                                                bool expect_response,
+                                                int channel_id,
+                                                bool pre_fft_cfo)
+{
     return gnuradio::make_block_sptr<prs_zc_frame_sync_impl>(
         samp_rate,
         phy::fft_len,
@@ -78,7 +88,8 @@ prs_zc_frame_sync::sptr prs_zc_frame_sync::make(double samp_rate,
         preamble_threshold,
         zc_threshold,
         phy::zc_root(expect_response),
-        channel_id);
+        channel_id,
+        pre_fft_cfo);
 }
 
 prs_zc_frame_sync_impl::prs_zc_frame_sync_impl(double samp_rate,
@@ -92,12 +103,14 @@ prs_zc_frame_sync_impl::prs_zc_frame_sync_impl(double samp_rate,
                                                float preamble_threshold,
                                                float zc_threshold,
                                                int coarse_zc_root,
-                                               int channel_id)
+                                               int channel_id,
+                                               bool pre_fft_cfo)
     : gr::block("prs_zc_frame_sync",
                 gr::io_signature::make(0, 0, 0),
                 gr::io_signature::make(0, 0, 0)),
       d_preamble_threshold(preamble_threshold),
       d_zc_threshold(zc_threshold),
+      d_pre_fft_cfo(pre_fft_cfo),
       d_next_recv_id(0)
 {
     if (samp_rate <= 0.0 || fft_len <= 0 || cp_len < 0 || active_bins <= 0 ||
@@ -431,6 +444,10 @@ void prs_zc_frame_sync_impl::handle_candidate(const pmt::pmt_t& message)
             estimate_prs_cp_cfo(frame.data(), frame.size(), d_cfg, 0.0);
 
         pmt::pmt_t frame_meta = input_meta;
+        // ZC uses the corrected scratch buffer. The frame above contains raw IQ.
+        if (d_pre_fft_cfo) {
+            frame_meta = dict_add_double(frame_meta, "pre_fft_cfo_hz", cfo.cfo_hz);
+        }
         frame_meta = pmt::dict_add(
             frame_meta, pmt::mp("recv_id"), pmt::from_uint64(d_next_recv_id++));
         frame_meta = pmt::dict_add(frame_meta,

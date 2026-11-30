@@ -31,7 +31,8 @@ public:
                            float preamble_threshold,
                            float zc_threshold,
                            int coarse_zc_root,
-                           int channel_id);
+                           int channel_id,
+                           bool pre_fft_cfo);
     ~prs_zc_frame_sync_impl() override = default;
 
 private:
@@ -54,6 +55,7 @@ private:
     prs_rx_config d_cfg;
     float d_preamble_threshold;
     float d_zc_threshold;
+    bool d_pre_fft_cfo;
     uint64_t d_next_recv_id;
     std::vector<gr_complex> d_coarse;
     double d_coarse_energy;

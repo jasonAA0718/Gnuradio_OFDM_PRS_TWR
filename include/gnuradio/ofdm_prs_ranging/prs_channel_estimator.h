@@ -19,6 +19,7 @@ class OFDM_PRS_RANGING_API prs_channel_estimator : virtual public gr::block
 public:
     typedef std::shared_ptr<prs_channel_estimator> sptr;
     static sptr make(double samp_rate = 10e6);
+    static sptr make(double samp_rate, bool ordered_interpolation, bool exclude_dc);
 };
 
 } // namespace ofdm_prs_ranging

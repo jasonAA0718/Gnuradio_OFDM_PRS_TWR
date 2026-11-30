@@ -38,6 +38,7 @@ prs_phase_slope_estimator_impl::prs_phase_slope_estimator_impl(double samp_rate,
     d_cfg.fft_len = fft_len;
     d_cfg.active_bins = active_bins;
     d_freq = mc_ds_pilot_frequencies(d_cfg);
+    d_freq_without_dc = mc_ds_pilot_frequencies(d_cfg, true);
     message_port_register_in(pmt::mp("channel_in"));
     message_port_register_out(pmt::mp("measurement_out"));
     set_msg_handler(pmt::mp("channel_in"),
@@ -52,7 +53,10 @@ void prs_phase_slope_estimator_impl::handle_channel(pmt::pmt_t msg)
     if (!pdu_get_c32_view(msg, meta, channel, channel_size)) {
         return;
     }
-    const size_t pilot_bins = d_freq.size();
+    const bool exclude_dc = pmt::eq(
+        pmt::dict_ref(meta, pmt::mp("rx_dc_excluded"), pmt::PMT_F), pmt::PMT_T);
+    const auto& frequencies = exclude_dc ? d_freq_without_dc : d_freq;
+    const size_t pilot_bins = frequencies.size();
     if (channel_size < pilot_bins) {
         meta = pmt::dict_add(meta, pmt::mp("valid"), pmt::PMT_F);
         meta = pmt::dict_add(meta, pmt::mp("error_reason"), pmt::mp("short_channel"));
@@ -67,7 +71,7 @@ void prs_phase_slope_estimator_impl::handle_channel(pmt::pmt_t msg)
     for (size_t k = 0; k < pilot_bins; ++k) {
         const double w = std::max(1e-12, static_cast<double>(std::norm(channel[k])));
         wsum += w;
-        fsum += w * d_freq[k];
+        fsum += w * frequencies[k];
         psum += w * phase[k];
     }
     const double fbar = fsum / wsum;
@@ -77,7 +81,7 @@ void prs_phase_slope_estimator_impl::handle_channel(pmt::pmt_t msg)
     double den = 0.0;
     for (size_t k = 0; k < pilot_bins; ++k) {
         const double w = std::max(1e-12, static_cast<double>(std::norm(channel[k])));
-        const double df = d_freq[k] - fbar;
+        const double df = frequencies[k] - fbar;
         const double dp = phase[k] - pbar;
         num += w * df * dp;
         den += w * df * df;
@@ -87,7 +91,7 @@ void prs_phase_slope_estimator_impl::handle_channel(pmt::pmt_t msg)
     const double tau = -slope / (2.0 * pi);
     double residual_power = 0.0;
     for (size_t k = 0; k < pilot_bins; ++k) {
-        const double predicted = pbar + slope * (d_freq[k] - fbar);
+        const double predicted = pbar + slope * (frequencies[k] - fbar);
         const double err = phase[k] - predicted;
         residual_power += err * err;
     }

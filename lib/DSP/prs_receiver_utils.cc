@@ -87,7 +87,7 @@ std::vector<gr_complex> prs_pilots(const prs_rx_config& cfg)
     return pilots;
 }
 
-std::vector<float> mc_ds_pilot_frequencies(const prs_rx_config& cfg)
+std::vector<float> mc_ds_pilot_frequencies(const prs_rx_config& cfg, bool exclude_dc)
 {
     if (cfg.fft_len != mc_ds_fft_len || cfg.active_bins != mc_ds_fft_len) {
         throw std::invalid_argument("MC-DS pilot frequencies require 512 full-band bins");
@@ -96,7 +96,7 @@ std::vector<float> mc_ds_pilot_frequencies(const prs_rx_config& cfg)
     std::vector<float> pilots;
     pilots.reserve(mc_ds_pilot_bin_count);
     for (int ordered_bin = 0; ordered_bin < cfg.active_bins; ++ordered_bin) {
-        if (!mc_ds_is_data_bin(mc_ds_ordered_to_native_bin(ordered_bin))) {
+        if (mc_ds_is_rx_pilot(mc_ds_ordered_to_native_bin(ordered_bin), exclude_dc)) {
             pilots.push_back(all[static_cast<size_t>(ordered_bin)]);
         }
     }

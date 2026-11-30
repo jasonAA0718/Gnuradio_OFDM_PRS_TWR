@@ -3,13 +3,14 @@ label: PRS ZC Frame Sync
 category: '[ofdm_prs_ranging]'
 templates:
   imports: from gnuradio import ofdm_prs_ranging
-  make: ofdm_prs_ranging.prs_zc_frame_sync(${samp_rate}, ${preamble_threshold}, ${zc_threshold}, ${expect_response}, ${channel_id})
+  make: ofdm_prs_ranging.prs_zc_frame_sync(${samp_rate}, ${preamble_threshold}, ${zc_threshold}, ${expect_response}, ${channel_id}, ${pre_fft_cfo})
 parameters:
 - {id: samp_rate, label: Sample Rate, dtype: real, default: 30e6}
 - {id: preamble_threshold, label: Preamble Threshold, dtype: real, default: 0.09}
 - {id: zc_threshold, label: ZC Threshold, dtype: real, default: 0.35}
 - {id: expect_response, label: Expect RESPONSE (False = POLL), dtype: bool, default: 'False'}
 - {id: channel_id, label: Channel ID, dtype: int, default: 0}
+- {id: pre_fft_cfo, label: Apply Preamble CFO Before PRS FFT, dtype: bool, default: 'False'}
 inputs:
 - {label: candidate_in, domain: message}
 outputs:

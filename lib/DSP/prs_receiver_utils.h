@@ -48,7 +48,7 @@ std::vector<gr_complex> coarse_sync_sequence(int root);
 double coarse_sync_energy(const std::vector<gr_complex>& sequence);
 std::vector<gr_complex> prs_pilots(const prs_rx_config& cfg);
 std::vector<float> active_frequencies(const prs_rx_config& cfg);
-std::vector<float> mc_ds_pilot_frequencies(const prs_rx_config& cfg);
+std::vector<float> mc_ds_pilot_frequencies(const prs_rx_config& cfg, bool exclude_dc = false);
 prs_cfo_estimate estimate_prs_cp_cfo(const gr_complex* frame,
                                      size_t frame_size,
                                      const prs_rx_config& cfg,
