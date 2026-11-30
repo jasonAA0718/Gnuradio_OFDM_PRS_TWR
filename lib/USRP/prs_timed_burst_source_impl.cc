@@ -67,6 +67,13 @@ prs_timed_burst_source::sptr prs_timed_burst_source::make(double samp_rate,
                                                           int pings_per_trigger,
                                                           bool attach_tx_time)
 {
+    return make(samp_rate, tx_lead_time, burst_period, tx_amp, pings_per_trigger, attach_tx_time, false);
+}
+
+prs_timed_burst_source::sptr prs_timed_burst_source::make(
+    double samp_rate, double tx_lead_time, double burst_period, float tx_amp,
+    int pings_per_trigger, bool attach_tx_time, bool guard_band)
+{
     return gnuradio::make_block_sptr<prs_timed_burst_source_impl>(
         samp_rate,
         phy::fft_len,
@@ -83,7 +90,7 @@ prs_timed_burst_source::sptr prs_timed_burst_source::make(double samp_rate,
         pings_per_trigger,
         attach_tx_time,
         phy::poll_zc_root,
-        phy::mc_ds_gold_code_id);
+        phy::mc_ds_gold_code_id, guard_band);
 }
 
 prs_timed_burst_source_impl::prs_timed_burst_source_impl(double samp_rate,
@@ -101,7 +108,7 @@ prs_timed_burst_source_impl::prs_timed_burst_source_impl(double samp_rate,
                                                          int pings_per_trigger,
                                                          bool attach_tx_time,
                                                          int coarse_zc_root,
-                                                         int mc_ds_gold_code_id)
+                                                         int mc_ds_gold_code_id, bool guard_band)
     : gr::block("prs_timed_burst_source",
                 gr::io_signature::make(0, 1, sizeof(gr_complex)),
                 gr::io_signature::make(1, 1, sizeof(gr_complex))),
@@ -121,6 +128,7 @@ prs_timed_burst_source_impl::prs_timed_burst_source_impl(double samp_rate,
       d_attach_tx_time(attach_tx_time),
       d_coarse_zc_root(coarse_zc_root),
       d_mc_ds_gold_code_id(mc_ds_gold_code_id),
+      d_guard_band(guard_band),
       d_prs_start(0),
       d_prs_len(0),
       d_payload_start(0),
@@ -183,7 +191,7 @@ prs_frame_config prs_timed_burst_source_impl::frame_config() const
                              d_tx_amp,
                              d_seed,
                              d_coarse_zc_root,
-                             d_mc_ds_gold_code_id };
+                             d_mc_ds_gold_code_id, d_guard_band };
 }
 
 void prs_timed_burst_source_impl::build_frame()

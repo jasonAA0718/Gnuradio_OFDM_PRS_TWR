@@ -33,6 +33,7 @@ struct prs_rx_config {
     int coarse_zc_root = phy::poll_zc_root;
     int channel_id = 0;
     int mc_ds_gold_code_id = phy::mc_ds_gold_code_id;
+    bool guard_band = false;
 };
 
 struct prs_cfo_estimate {

@@ -4,9 +4,10 @@ category: '[ofdm_prs_ranging]'
 
 templates:
   imports: from gnuradio import ofdm_prs_ranging
-  make: ofdm_prs_ranging.prs_timed_burst_source(${samp_rate}, ${tx_lead_time}, ${burst_period}, ${tx_amp}, ${pings_per_trigger}, ${attach_tx_time})
+  make: ofdm_prs_ranging.prs_timed_burst_source(${samp_rate}, ${tx_lead_time}, ${burst_period}, ${tx_amp}, ${pings_per_trigger}, ${attach_tx_time}, ${guard_band})
 
 parameters:
+- {id: guard_band, label: 28 MHz Guard Band, dtype: bool, default: 'False'}
 - id: samp_rate
   label: Sample Rate
   dtype: real

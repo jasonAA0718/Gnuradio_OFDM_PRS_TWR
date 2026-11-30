@@ -53,11 +53,11 @@ class qa_prs_rx_experiments(gr_unittest.TestCase):
         grid = np.fft.fft(useful, axis=1)
         self.grid = grid / np.abs(grid[:, 0, None])
 
-    def run_cases(self, cases, configs, sync_input=False):
+    def run_cases(self, cases, configs, sync_input=False, guard_band=False):
         tb = gr.top_block()
         branches = []
         for ordered, exclude_dc, pre_fft in configs:
-            channel = prs.prs_channel_estimator(FS, ordered, exclude_dc)
+            channel = prs.prs_channel_estimator(FS, ordered, exclude_dc, guard_band)
             phase = prs.prs_phase_slope_estimator(FS, 1.0)
             outputs = {key: blocks.message_debug() for key in ("pilot", "data", "fine")}
             tb.msg_connect(channel, "channel_out", phase, "channel_in")
@@ -170,6 +170,60 @@ class qa_prs_rx_experiments(gr_unittest.TestCase):
                 self.assertLess(after["rmse"], before["rmse"])
                 self.assertLess(after["pilot_mse"], shared_mse)
                 self.assertGreaterEqual(after["crc"], before["crc"])
+
+    def test_guard_band_profile(self):
+        # Paired trials at equal transmitted burst energy. PAPR uses PRS with CP.
+        prs_slice = slice(self.prs_start, self.prs_end)
+        reference = self.frame[prs_slice]
+        reference_energy = np.vdot(reference, reference).real
+        template, _, _, _ = self.fixture._candidate()
+        delay = 0.25
+        for guard in (False, True):
+            tx = prs.prs_timed_burst_source(FS, attach_tx_time=False, guard_band=guard)
+            frame = np.array(tx.frame_samples(), dtype=np.complex128)
+            np.testing.assert_array_equal(frame[:self.prs_start], self.frame[:self.prs_start])
+            np.testing.assert_array_equal(frame[self.prs_end:], self.frame[self.prs_end:])
+            section = frame[prs_slice]
+            section *= np.sqrt(reference_energy / np.vdot(section, section).real)
+            self.assertAlmostEqual(np.vdot(section, section).real / reference_energy, 1.0)
+            power = np.abs(section) ** 2
+            papr = 10 * np.log10(power.max() / power.mean())
+            grid = np.fft.fft(section.reshape(SYMBOLS, FFT + CP)[:, CP:], axis=1)
+            nulls = abs(FREQUENCIES * FS) > 14e6
+            if guard:
+                self.assertLess(np.abs(grid[:, nulls]).max(), 1e-5)
+                moved = np.array([-159, -119, -79, -39, 21, 61, 101, 141, 181])
+                data_bins = DATA.copy()
+                data_bins[59:68] = moved % FFT
+                np.testing.assert_allclose(grid[:, data_bins] / abs(grid[:, 0, None]),
+                                           self.grid[:, DATA], atol=1e-5)
+            padded = np.pad(frame, 100)
+            frequency = np.fft.fftfreq(len(padded))
+            spectrum = np.fft.fft(padded) * np.exp(-2j * np.pi * frequency * delay)
+            for scenario, cfo, echo in (("AWGN", 0, 0), ("CFO", 20000, 0),
+                                        ("selective", 0, 0.55)):
+                rng = np.random.default_rng(133028)
+                response = 1 + echo * np.exp(-2j * np.pi * frequency * 7)
+                received = np.fft.ifft(spectrum * response)
+                received *= np.exp(2j * np.pi * cfo * np.arange(len(received)) / FS)
+                cases = []
+                for _ in range(24):
+                    noisy = received + noise(rng, received.shape, 0.10)
+                    cases.append(pmt.cons(pmt.car(template), pmt.cdr(pdu(noisy))))
+                result, = self.run_cases(cases, [(False, False, True)], True, guard)
+                valid = [pmt.to_bool(get(msg, "frame_id_valid")) for msg in result["fine"]]
+                bits = np.array([pmt.u8vector_elements(get(msg, "decoded_bits"))
+                                 for msg in result["data"]])
+                errors = np.array([pmt.to_double(get(msg, "fine_delay_samples")) - delay
+                                   for msg in result["fine"]])
+                residual = [pmt.to_double(get(msg, "phase_residual")) for msg in result["fine"]]
+                print(f"guard={guard} {scenario} CRC={np.mean(valid):.4f} "
+                      f"BER={np.mean(bits != TX_BITS):.5f} bias={errors.mean():.5f} "
+                      f"RMSE={np.sqrt(np.mean(errors**2)):.5f} "
+                      f"phaseRMS={np.mean(residual):.5f} PAPR={papr:.3f}", flush=True)
+                self.assertEqual(vector(result["pilot"][0]).size, 349 if guard else 384)
+                self.assertTrue(np.isfinite(errors).all())
+                self.assertTrue(all(valid))
 
     def test_responder_pre_fft_cfo(self):
         rng = np.random.default_rng(133003)

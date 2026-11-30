@@ -24,7 +24,7 @@ public:
                                uint32_t seed,
                                int mc_ds_gold_code_id,
                                bool ordered_interpolation,
-                               bool exclude_dc);
+                               bool exclude_dc, bool guard_band);
     ~prs_channel_estimator_impl() override = default;
 
 private:

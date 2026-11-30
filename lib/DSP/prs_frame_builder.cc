@@ -66,8 +66,10 @@ void append_prs_symbols(std::vector<gr_complex>& frame,
     for (int sym = 0; sym < cfg.prs_symbols; ++sym) {
         auto* freq = ifft.get_inbuf();
         for (int fft_bin = 0; fft_bin < cfg.fft_len; ++fft_bin) {
-            if (mc_ds_is_data_bin(fft_bin)) {
-                const int data_index = mc_ds_data_index(fft_bin);
+            const int data_index = mc_ds_slot(fft_bin, cfg.guard_band);
+            if (data_index == -2) {
+                freq[fft_bin] = {};
+            } else if (data_index >= 0) {
                 const uint8_t logical_bit =
                     data_index < prs_payload_data_bits
                         ? payload_bits[static_cast<size_t>(data_index)]

@@ -36,6 +36,7 @@ private:
     bool d_attach_tx_time;
     int d_coarse_zc_root;
     int d_mc_ds_gold_code_id;
+    bool d_guard_band;
 
     std::vector<gr_complex> d_frame;
     std::vector<gr_complex> d_burst_frame;
@@ -77,7 +78,7 @@ public:
                                 int pings_per_trigger,
                                 bool attach_tx_time,
                                 int coarse_zc_root,
-                                int mc_ds_gold_code_id);
+                                int mc_ds_gold_code_id, bool guard_band);
     ~prs_timed_burst_source_impl();
 
     int frame_len() const override { return static_cast<int>(d_frame.size()); }

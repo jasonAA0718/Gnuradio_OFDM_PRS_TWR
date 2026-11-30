@@ -14,7 +14,7 @@
 /* BINDTOOL_GEN_AUTOMATIC(1)                                                       */
 /* BINDTOOL_USE_PYGCCXML(0)                                                        */
 /* BINDTOOL_HEADER_FILE(prs_timed_burst_source.h) */
-/* BINDTOOL_HEADER_FILE_HASH(5219d51d4d737fe32195f265564275e3)                     */
+/* BINDTOOL_HEADER_FILE_HASH(dcd8c5140234e5ef3437b43c1df56964)                     */
 /***********************************************************************************/
 
 #include <pybind11/complex.h>
@@ -39,13 +39,14 @@ void bind_prs_timed_burst_source(py::module& m)
                std::shared_ptr<prs_timed_burst_source>>(
         m, "prs_timed_burst_source", D(prs_timed_burst_source))
 
-        .def(py::init(&prs_timed_burst_source::make),
+        .def(py::init(py::overload_cast<double, double, double, float, int, bool, bool>(&prs_timed_burst_source::make)),
              py::arg("samp_rate") = 1.0E+7,
              py::arg("tx_lead_time") = 0.5,
              py::arg("burst_period") = 0.10000000000000001,
              py::arg("tx_amp") = 0.600000024F,
              py::arg("pings_per_trigger") = 1,
              py::arg("attach_tx_time") = true,
+             py::arg("guard_band") = false,
              D(prs_timed_burst_source, make))
 
 

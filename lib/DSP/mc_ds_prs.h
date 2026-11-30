@@ -64,9 +64,37 @@ inline bool mc_ds_is_data_bin(int native_fft_bin)
     return native_fft_bin % mc_ds_bin_period == mc_ds_data_bin_remainder;
 }
 
-inline bool mc_ds_is_rx_pilot(int native_fft_bin, bool exclude_dc)
+// Preserve logical q (including its scrambler chip) when moving edge data.
+constexpr int mc_ds_data_native(int q, bool guard_band)
 {
-    return !mc_ds_is_data_bin(native_fft_bin) && (!exclude_dc || native_fft_bin != 0);
+    constexpr std::array<int, 9> interior_signed = {-159, -119, -79, -39, 21, 61, 101, 141, 181};
+    if (guard_band && q >= 59 && q <= 67)
+        return (interior_signed[q - 59] + mc_ds_fft_len) % mc_ds_fft_len;
+    return q * mc_ds_bin_period + mc_ds_data_bin_remainder;
+}
+
+constexpr auto make_guard_bin_map()
+{
+    std::array<int, mc_ds_fft_len> map{};
+    for (int k = 0; k < mc_ds_fft_len; ++k)
+        map[k] = k > 238 && k < mc_ds_fft_len - 238 ? -2 : -1;
+    for (int q = 0; q < mc_ds_data_bin_count; ++q)
+        map[mc_ds_data_native(q, true)] = q;
+    return map;
+}
+
+constexpr auto guard_bin_map = make_guard_bin_map();
+// Nonnegative values index data, -1 denotes a pilot and -2 a null.
+inline int mc_ds_slot(int native, bool guard_band)
+{
+    if (guard_band)
+        return guard_bin_map[native];
+    return mc_ds_is_data_bin(native) ? native / mc_ds_bin_period : -1;
+}
+
+inline bool mc_ds_is_rx_pilot(int native_fft_bin, bool exclude_dc, bool guard_band = false)
+{
+    return mc_ds_slot(native_fft_bin, guard_band) == -1 && (!exclude_dc || native_fft_bin != 0);
 }
 
 inline int mc_ds_data_index(int native_fft_bin)

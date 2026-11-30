@@ -31,6 +31,7 @@ struct prs_frame_config {
     uint32_t seed;
     int coarse_zc_root = phy::poll_zc_root;
     int mc_ds_gold_code_id = phy::mc_ds_gold_code_id;
+    bool guard_band = false;
 };
 
 struct prs_frame {

@@ -42,6 +42,8 @@ public:
                      float tx_amp = 0.6f,
                      int pings_per_trigger = 1,
                      bool attach_tx_time = true);
+    static sptr make(double samp_rate, double tx_lead_time, double burst_period, float tx_amp,
+                     int pings_per_trigger, bool attach_tx_time, bool guard_band);
 
     virtual int frame_len() const = 0;
     virtual int prs_start() const = 0;

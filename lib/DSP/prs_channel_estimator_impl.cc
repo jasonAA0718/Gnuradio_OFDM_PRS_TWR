@@ -33,6 +33,12 @@ prs_channel_estimator::sptr prs_channel_estimator::make(double samp_rate,
                                                         bool ordered_interpolation,
                                                         bool exclude_dc)
 {
+    return make(samp_rate, ordered_interpolation, exclude_dc, false);
+}
+
+prs_channel_estimator::sptr prs_channel_estimator::make(
+    double samp_rate, bool ordered_interpolation, bool exclude_dc, bool guard_band)
+{
     return gnuradio::make_block_sptr<prs_channel_estimator_impl>(samp_rate,
                                                                  phy::fft_len,
                                                                  phy::active_bins,
@@ -40,7 +46,7 @@ prs_channel_estimator::sptr prs_channel_estimator::make(double samp_rate,
                                                                  phy::seed,
                                                                  phy::mc_ds_gold_code_id,
                                                                  ordered_interpolation,
-                                                                 exclude_dc);
+                                                                 exclude_dc, guard_band);
 }
 
 prs_channel_estimator_impl::prs_channel_estimator_impl(double samp_rate,
@@ -50,12 +56,13 @@ prs_channel_estimator_impl::prs_channel_estimator_impl(double samp_rate,
                                                        uint32_t seed,
                                                        int mc_ds_gold_code_id,
                                                        bool ordered_interpolation,
-                                                       bool exclude_dc)
+                                                       bool exclude_dc, bool guard_band)
     : gr::block("prs_channel_estimator",
                 gr::io_signature::make(0, 0, 0),
                 gr::io_signature::make(0, 0, 0)),
       d_exclude_dc(exclude_dc)
 {
+    d_cfg.guard_band = guard_band;
     d_cfg.samp_rate = samp_rate;
     d_cfg.fft_len = fft_len;
     d_cfg.active_bins = active_bins;
@@ -74,16 +81,16 @@ prs_channel_estimator_impl::prs_channel_estimator_impl(double samp_rate,
     d_full_channel.resize(static_cast<size_t>(active_bins));
     d_pilot_mask.resize(active_bins);
     for (int bin = 0; bin < active_bins; ++bin) {
-        d_pilot_mask[bin] = mc_ds_is_rx_pilot(mc_ds_ordered_to_native_bin(bin), exclude_dc);
+        d_pilot_mask[bin] = mc_ds_is_rx_pilot(mc_ds_ordered_to_native_bin(bin), exclude_dc, guard_band);
     }
 
     d_data_neighbors.reserve(mc_ds_data_bin_count);
     for (int q = 0; q < mc_ds_data_bin_count; ++q) {
-        const int native = q * mc_ds_bin_period + mc_ds_data_bin_remainder;
+        const int native = mc_ds_data_native(q, d_cfg.guard_band);
         const int ordered = mc_ds_native_to_ordered_bin(native);
         const int legacy_left = mc_ds_native_to_ordered_bin(native - 1);
         // Keep the legacy bins 254/256 average at bin 255 for this PHY.
-        if (!ordered_interpolation || ordered == active_bins - 1) {
+        if (!guard_band && (!ordered_interpolation || ordered == active_bins - 1)) {
             const int right = native == fft_len - 1
                                   ? legacy_left
                                   : mc_ds_native_to_ordered_bin(native + 1);
@@ -109,7 +116,7 @@ prs_channel_estimator_impl::prs_channel_estimator_impl(double samp_rate,
         }
     }
 
-    d_channel.resize(mc_ds_pilot_bin_count - static_cast<size_t>(exclude_dc));
+    d_channel.resize(std::count(d_pilot_mask.begin(), d_pilot_mask.end(), true));
     d_channel_energy.resize(static_cast<size_t>(active_bins));
     message_port_register_in(pmt::mp("symbols_in"));
     message_port_register_out(pmt::mp("channel_out"));
@@ -238,7 +245,7 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
     std::array<gr_complex, mc_ds_data_bin_count> data_channel{};
     double margin_sum = 0.0;
     for (int q = 0; q < mc_ds_data_bin_count; ++q) {
-        const int native_bin = q * mc_ds_bin_period + mc_ds_data_bin_remainder;
+        const int native_bin = mc_ds_data_native(q, d_cfg.guard_band);
         const int ordered_bin = mc_ds_native_to_ordered_bin(native_bin);
         gr_complex combined(0.0f, 0.0f);
         for (int sym = 0; sym < d_cfg.prs_symbols; ++sym) {
@@ -317,6 +324,7 @@ void prs_channel_estimator_impl::handle_symbols(pmt::pmt_t msg)
                          pmt::from_double(prs_channel_cfo_hz - unwrap_reference_hz));
     meta = pmt::dict_add(
         meta, pmt::mp("channel_coherence"), pmt::from_double(channel_coherence));
+    meta = pmt::dict_add(meta, pmt::mp("guard_band"), pmt::from_bool(d_cfg.guard_band));
     meta = pmt::dict_add(meta, pmt::mp("rx_dc_excluded"), pmt::from_bool(d_exclude_dc));
     meta = pmt::dict_add(
         meta, pmt::mp("channel_bins"), pmt::from_long(d_channel.size()));

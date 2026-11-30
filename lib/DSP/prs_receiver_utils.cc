@@ -74,12 +74,12 @@ std::vector<gr_complex> prs_pilots(const prs_rx_config& cfg)
     pilots.reserve(static_cast<size_t>(cfg.prs_symbols * cfg.active_bins));
     for (int sym = 0; sym < cfg.prs_symbols; ++sym) {
         for (int fft_bin = cfg.fft_len / 2; fft_bin < cfg.fft_len; ++fft_bin) {
-            pilots.push_back(mc_ds_is_data_bin(fft_bin)
+            pilots.push_back(mc_ds_slot(fft_bin, cfg.guard_band) != -1
                                  ? gr_complex(0.0f, 0.0f)
                                  : mc_ds_pilot(sym, fft_bin, cfg.mc_ds_gold_code_id));
         }
         for (int fft_bin = 0; fft_bin < cfg.fft_len / 2; ++fft_bin) {
-            pilots.push_back(mc_ds_is_data_bin(fft_bin)
+            pilots.push_back(mc_ds_slot(fft_bin, cfg.guard_band) != -1
                                  ? gr_complex(0.0f, 0.0f)
                                  : mc_ds_pilot(sym, fft_bin, cfg.mc_ds_gold_code_id));
         }
@@ -96,7 +96,7 @@ std::vector<float> mc_ds_pilot_frequencies(const prs_rx_config& cfg, bool exclud
     std::vector<float> pilots;
     pilots.reserve(mc_ds_pilot_bin_count);
     for (int ordered_bin = 0; ordered_bin < cfg.active_bins; ++ordered_bin) {
-        if (mc_ds_is_rx_pilot(mc_ds_ordered_to_native_bin(ordered_bin), exclude_dc)) {
+        if (mc_ds_is_rx_pilot(mc_ds_ordered_to_native_bin(ordered_bin), exclude_dc, cfg.guard_band)) {
             pilots.push_back(all[static_cast<size_t>(ordered_bin)]);
         }
     }

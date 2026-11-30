@@ -39,6 +39,10 @@ prs_phase_slope_estimator_impl::prs_phase_slope_estimator_impl(double samp_rate,
     d_cfg.active_bins = active_bins;
     d_freq = mc_ds_pilot_frequencies(d_cfg);
     d_freq_without_dc = mc_ds_pilot_frequencies(d_cfg, true);
+    auto guard_cfg = d_cfg;
+    guard_cfg.guard_band = true;
+    d_guard_freq = mc_ds_pilot_frequencies(guard_cfg);
+    d_guard_freq_without_dc = mc_ds_pilot_frequencies(guard_cfg, true);
     message_port_register_in(pmt::mp("channel_in"));
     message_port_register_out(pmt::mp("measurement_out"));
     set_msg_handler(pmt::mp("channel_in"),
@@ -55,7 +59,10 @@ void prs_phase_slope_estimator_impl::handle_channel(pmt::pmt_t msg)
     }
     const bool exclude_dc = pmt::eq(
         pmt::dict_ref(meta, pmt::mp("rx_dc_excluded"), pmt::PMT_F), pmt::PMT_T);
-    const auto& frequencies = exclude_dc ? d_freq_without_dc : d_freq;
+    const bool guard_band = pmt::eq(
+        pmt::dict_ref(meta, pmt::mp("guard_band"), pmt::PMT_F), pmt::PMT_T);
+    const auto& frequencies = guard_band ? (exclude_dc ? d_guard_freq_without_dc : d_guard_freq)
+                                         : (exclude_dc ? d_freq_without_dc : d_freq);
     const size_t pilot_bins = frequencies.size();
     if (channel_size < pilot_bins) {
         meta = pmt::dict_add(meta, pmt::mp("valid"), pmt::PMT_F);
