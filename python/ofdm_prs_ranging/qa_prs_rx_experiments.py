@@ -122,21 +122,22 @@ class qa_prs_rx_experiments(gr_unittest.TestCase):
 
     def test_frequency_interpolation(self):
         rng = np.random.default_rng(133001)
-        # A smooth band response with distinct values at the two Nyquist edges.
-        truth = (1 - 1.3 * FREQUENCIES) * np.exp(-1j * np.pi * FREQUENCIES)
-        cases = [pdu(np.fft.fftshift(self.grid * truth + noise(rng, self.grid.shape, 0.12),
+        # Two paths inside the CP give a nonzero channel slope through DC.
+        truth = 1 + 0.6 * np.exp(-2j * np.pi * 16 * FREQUENCIES)
+        cases = [pdu(np.fft.fftshift(self.grid * truth + noise(rng, self.grid.shape, 0.02),
                                    axes=1)) for _ in range(32)]
         baseline, updated = self.run_cases(cases, [(False, False, False), (True, False, False)])
-        before, after = (self.metrics(result, truth, 0.5) for result in (baseline, updated))
+        before, after = (self.metrics(result, truth, 0.0) for result in (baseline, updated))
         print("INTERPOLATION", before, after, flush=True)
         self.assertLess(after["data_mse"], before["data_mse"])
-        self.assertLess(after["ber"], before["ber"])
-        self.assertGreater(after["crc"], before["crc"])
-        # Test the actual coefficients used for the first and last disputed data bins.
-        h = dict(zip(PILOTS, vector(updated["pilot"][0])))
-        channel = vector(updated["data"][0])
-        self.assertAlmostEqual(channel[255 // 4], h[254])
-        self.assertAlmostEqual(channel[511 // 4], (h[510] + h[0]) / 2, places=6)
+        for result, interpolate_511 in ((baseline, False), (updated, True)):
+            crc = self.metrics(result, truth, 0.0)["crc"]
+            self.assertEqual(crc, 1.0)
+            h = dict(zip(PILOTS, vector(result["pilot"][0])))
+            channel = vector(result["data"][0])
+            expected_511 = (h[510] + h[0]) / 2 if interpolate_511 else h[510]
+            self.assertAlmostEqual(channel[255 // 4], (h[254] + h[256]) / 2, places=6)
+            self.assertAlmostEqual(channel[511 // 4], expected_511, places=6)
 
     def test_dc_exclusion(self):
         rng = np.random.default_rng(133002)

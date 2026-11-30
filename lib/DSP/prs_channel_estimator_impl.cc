@@ -82,7 +82,8 @@ prs_channel_estimator_impl::prs_channel_estimator_impl(double samp_rate,
         const int native = q * mc_ds_bin_period + mc_ds_data_bin_remainder;
         const int ordered = mc_ds_native_to_ordered_bin(native);
         const int legacy_left = mc_ds_native_to_ordered_bin(native - 1);
-        if (!ordered_interpolation) {
+        // Keep the legacy bins 254/256 average at bin 255 for this PHY.
+        if (!ordered_interpolation || ordered == active_bins - 1) {
             const int right = native == fft_len - 1
                                   ? legacy_left
                                   : mc_ds_native_to_ordered_bin(native + 1);
