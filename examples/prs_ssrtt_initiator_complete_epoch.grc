@@ -163,7 +163,7 @@ blocks:
       The minimal slot space:
 
       delay_1 - delay_0 = before + after + frame_length'
-    value: '[0.041, 0.051, 0.067]'
+    value: '[0.044, 0.051, 0.067]'
   states:
     bus_sink: false
     bus_source: false
@@ -229,7 +229,7 @@ blocks:
     maxoutbuf: '0'
     minoutbuf: '0'
     msg: pmt.PMT_T
-    period: '200'
+    period: '400'
   states:
     bus_sink: false
     bus_source: false
@@ -351,14 +351,17 @@ blocks:
     affinity: ''
     alias: ''
     comment: ''
+    exclude_dc: 'False'
+    guard_band: 'True'
     maxoutbuf: '0'
     minoutbuf: '0'
+    ordered_interpolation: 'False'
     samp_rate: samp_rate
   states:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [1272, 756.0]
+    coordinate: [1192, 752.0]
     rotation: 0
     state: enabled
 - name: prs_csv_logger_0
@@ -457,7 +460,7 @@ blocks:
     bus_sink: false
     bus_source: false
     bus_structure: null
-    coordinate: [1600, 744.0]
+    coordinate: [1624, 744.0]
     rotation: 0
     state: enabled
 - name: prs_position_csv_logger_0
@@ -500,6 +503,7 @@ blocks:
     attach_tx_time: 'True'
     burst_period: '0.1'
     comment: ''
+    guard_band: 'True'
     maxoutbuf: '0'
     minoutbuf: '0'
     pings_per_trigger: '1'

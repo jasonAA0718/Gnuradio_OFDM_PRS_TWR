@@ -60,7 +60,7 @@ class replay_prs_iq(gr.top_block):
             True)
         self.fft = ofdm_prs_ranging.prs_fft_receiver(samp_rate)
         self.decode_metadata = blocks.message_debug(False, gr.log_levels.info)
-        self.channel = ofdm_prs_ranging.prs_channel_estimator(samp_rate)
+        self.channel = ofdm_prs_ranging.prs_channel_estimator(samp_rate, guard_band=True)
 
 
         ##################################################

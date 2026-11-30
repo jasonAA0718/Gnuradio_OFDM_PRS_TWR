@@ -167,6 +167,7 @@ blocks:
     expect_response: 'False'
     maxoutbuf: '0'
     minoutbuf: '0'
+    pre_fft_cfo: 'False'
     preamble_threshold: '0.15'
     samp_rate: 30e6
     zc_threshold: '0.35'
@@ -199,8 +200,11 @@ blocks:
     affinity: ''
     alias: ''
     comment: ''
+    exclude_dc: 'False'
+    guard_band: 'True'
     maxoutbuf: '0'
     minoutbuf: '0'
+    ordered_interpolation: 'False'
     samp_rate: samp_rate
   states:
     bus_sink: false
@@ -265,6 +269,7 @@ blocks:
     attach_tx_time: 'True'
     burst_period: '0.1'
     comment: ''
+    guard_band: 'True'
     maxoutbuf: '0'
     minoutbuf: '0'
     pings_per_trigger: '1'
@@ -1013,7 +1018,7 @@ blocks:
     start_time: '-1.0'
     stream_args: ''
     stream_chans: '[]'
-    sync: pc_clock_next_pps
+    sync: sync
     time_source0: ''
     time_source1: ''
     time_source2: ''

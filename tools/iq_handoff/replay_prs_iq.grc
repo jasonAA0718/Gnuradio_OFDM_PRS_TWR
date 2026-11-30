@@ -72,6 +72,7 @@ blocks:
 - name: channel
   id: ofdm_prs_ranging_prs_channel_estimator
   parameters:
+    guard_band: 'True'
     affinity: ''
     alias: ''
     comment: ''

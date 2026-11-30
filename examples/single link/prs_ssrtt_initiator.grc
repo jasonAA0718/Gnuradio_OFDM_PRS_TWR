@@ -38,7 +38,7 @@ blocks:
   id: variable
   parameters:
     comment: ''
-    value: int(0.041*samp_rate)/samp_rate
+    value: int(0.052*samp_rate)/samp_rate
   states:
     bus_sink: false
     bus_source: false
@@ -50,7 +50,7 @@ blocks:
   id: variable
   parameters:
     comment: ''
-    value: 1060e6
+    value: 1330e6
   states:
     bus_sink: false
     bus_source: false
@@ -199,6 +199,7 @@ blocks:
 - name: prs_channel_estimator_0
   id: ofdm_prs_ranging_prs_channel_estimator
   parameters:
+    guard_band: 'True'
     affinity: ''
     alias: ''
     comment: ''
@@ -311,6 +312,7 @@ blocks:
 - name: prs_source
   id: ofdm_prs_ranging_prs_timed_burst_source
   parameters:
+    guard_band: 'True'
     affinity: ''
     alias: ''
     attach_tx_time: 'True'

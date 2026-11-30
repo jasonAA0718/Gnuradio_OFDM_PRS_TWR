@@ -56,14 +56,7 @@ class prs_ssrtt_responder_anchor_0(gr.top_block):
         )
         self.uhd_usrp_source_0_0_0.set_subdev_spec('A:A', 0)
         self.uhd_usrp_source_0_0_0.set_samp_rate(samp_rate)
-        _last_pps_time = self.uhd_usrp_source_0_0_0.get_time_last_pps().get_real_secs()
-        # Poll get_time_last_pps() every 50 ms until a change is seen
-        while(self.uhd_usrp_source_0_0_0.get_time_last_pps().get_real_secs() == _last_pps_time):
-            time.sleep(0.05)
-        # Set the time to PC time on next PPS
-        self.uhd_usrp_source_0_0_0.set_time_next_pps(uhd.time_spec(int(time.time()) + 1.0))
-        # Sleep 1 second to ensure next PPS has come
-        time.sleep(1)
+        self.uhd_usrp_source_0_0_0.set_time_unknown_pps(uhd.time_spec(0))
 
         self.uhd_usrp_source_0_0_0.set_center_freq(center_freq, 0)
         self.uhd_usrp_source_0_0_0.set_antenna("TX/RX", 0)
@@ -89,13 +82,13 @@ class prs_ssrtt_responder_anchor_0(gr.top_block):
         self.uhd_usrp_sink_0_0.set_min_output_buffer(1048576)
         self.prs_text_ui_0 = ofdm_prs_ranging.prs_text_ui("responder", 1.5, 1.0, 2.0, True)
         self.prs_ssrtt_responder_0 = ofdm_prs_ranging.prs_ssrtt_responder(samp_rate, reply_delay_samples, anchor_id, 0.4, "CSV/poll_tracking_anchor0.csv", 0.1)
-        self.prs_source = ofdm_prs_ranging.prs_timed_burst_source(samp_rate, 0.1, 0.1, 0.7, 1, True)
+        self.prs_source = ofdm_prs_ranging.prs_timed_burst_source(samp_rate, 0.1, 0.1, 0.7, 1, True, True)
         self.prs_phase_slope_estimator_0 = ofdm_prs_ranging.prs_phase_slope_estimator(samp_rate, 1.0)
         self.prs_fft_receiver_0 = ofdm_prs_ranging.prs_fft_receiver(samp_rate)
         self.prs_csv_logger_0 = ofdm_prs_ranging.prs_csv_logger("CSV/anchor0_measurements.csv", 1)
-        self.prs_channel_estimator_0 = ofdm_prs_ranging.prs_channel_estimator(samp_rate)
+        self.prs_channel_estimator_0 = ofdm_prs_ranging.prs_channel_estimator(samp_rate, False, False, True)
         self.prs_acquisition_logger_0 = ofdm_prs_ranging.prs_acquisition_logger("CSV/anchor0_acquisition.csv", "responder", 1)
-        self.ofdm_prs_ranging_prs_zc_frame_sync_0 = ofdm_prs_ranging.prs_zc_frame_sync(30e6, 0.15, 0.35, False, 0)
+        self.ofdm_prs_ranging_prs_zc_frame_sync_0 = ofdm_prs_ranging.prs_zc_frame_sync(30e6, 0.15, 0.35, False, 0, False)
         self.ofdm_prs_ranging_prs_zc_frame_sync_0.set_processor_affinity([2])
         self.ofdm_prs_ranging_prs_window_capture_0 = ofdm_prs_ranging.prs_window_capture(30e6, 0.12, 10000, 4096, 4096, 2, True)
 

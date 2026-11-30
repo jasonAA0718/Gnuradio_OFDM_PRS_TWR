@@ -217,6 +217,7 @@ blocks:
 - name: prs_channel_estimator_0
   id: ofdm_prs_ranging_prs_channel_estimator
   parameters:
+    guard_band: 'True'
     affinity: ''
     alias: ''
     comment: ''
@@ -281,6 +282,7 @@ blocks:
 - name: prs_source
   id: ofdm_prs_ranging_prs_timed_burst_source
   parameters:
+    guard_band: 'True'
     affinity: ''
     alias: ''
     attach_tx_time: 'True'

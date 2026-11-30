@@ -39,7 +39,7 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         ##################################################
         self.anchor_config = anchor_config = load_anchor_config("/home/cnsl/Desktop/gr-ofdm_prs_ranging/tools/anchors_enu.csv")
         self.tx_gain = tx_gain = 66
-        self.time_delays = time_delays = [0.041, 0.051, 0.067]
+        self.time_delays = time_delays = [0.044, 0.051, 0.067]
         self.samp_rate = samp_rate = 30000000
         self.rx_gain = rx_gain = 50
         self.receive_late_s = receive_late_s = 0.003
@@ -89,7 +89,7 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         self.uhd_usrp_sink_0.set_gain(tx_gain, 0)
         self.uhd_usrp_sink_0.set_min_output_buffer(1048576)
         self.prs_ssrtt_solver_0 = ofdm_prs_ranging.prs_ssrtt_solver(samp_rate)
-        self.prs_source = ofdm_prs_ranging.prs_timed_burst_source(samp_rate, 0.001, 0.1, 0.7, 1, True)
+        self.prs_source = ofdm_prs_ranging.prs_timed_burst_source(samp_rate, 0.001, 0.1, 0.7, 1, True, True)
         self.prs_rx_timekeeper_0 = ofdm_prs_ranging.prs_rx_timekeeper(samp_rate, 0.1)
         self.prs_position_csv_logger_0 = ofdm_prs_ranging.prs_position_csv_logger("/home/cnsl/Desktop/gr-ofdm_prs_ranging/examples/CSV/complete_epoch_positions.csv", True)
         self.prs_phase_slope_estimator_0 = ofdm_prs_ranging.prs_phase_slope_estimator(samp_rate, 1.0)
@@ -97,22 +97,22 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         self.prs_frame_detector_0_0 = ofdm_prs_ranging.prs_fft_zc_frame_detector(samp_rate, 0.2, 10000, 1, 1, 1, 0.0, 0.00166, 0.0077, 0.5, 4096, 512, (4096-512), True)
         self.prs_fft_receiver_0 = ofdm_prs_ranging.prs_fft_receiver(samp_rate)
         self.prs_csv_logger_0 = ofdm_prs_ranging.prs_csv_logger(obs_log, 1)
-        self.prs_channel_estimator_0 = ofdm_prs_ranging.prs_channel_estimator(samp_rate)
+        self.prs_channel_estimator_0 = ofdm_prs_ranging.prs_channel_estimator(samp_rate, False, False, True)
         self.prs_acquisition_logger_0 = ofdm_prs_ranging.prs_acquisition_logger("/home/cnsl/Desktop/gr-ofdm_prs_ranging/examples/CSV/complete_epoch_acquisition.csv", "initiator", 1)
         self.ofdm_prs_ranging_prs_position_solver_0 = ofdm_prs_ranging.prs_position_solver(
             anchor_config[0],
             anchor_config[1],
             0.0
         )
-        self.blocks_message_strobe_0 = blocks.message_strobe(pmt.PMT_T, 200)
+        self.blocks_message_strobe_0 = blocks.message_strobe(pmt.PMT_T, 400)
 
 
         ##################################################
         # Connections
         ##################################################
         self.msg_connect((self.blocks_message_strobe_0, 'strobe'), (self.prs_rx_timekeeper_0, 'trigger_in'))
-        self.msg_connect((self.ofdm_prs_ranging_prs_position_solver_0, 'position_out'), (self.prs_position_csv_logger_0, 'position_in'))
         self.msg_connect((self.ofdm_prs_ranging_prs_position_solver_0, 'diagnostic_out'), (self.prs_position_csv_logger_0, 'diagnostic_in'))
+        self.msg_connect((self.ofdm_prs_ranging_prs_position_solver_0, 'position_out'), (self.prs_position_csv_logger_0, 'position_in'))
         self.msg_connect((self.prs_channel_estimator_0, 'event_out'), (self.prs_acquisition_logger_0, 'frame_in'))
         self.msg_connect((self.prs_channel_estimator_0, 'channel_out'), (self.prs_phase_slope_estimator_0, 'channel_in'))
         self.msg_connect((self.prs_fft_receiver_0, 'symbols_out'), (self.prs_channel_estimator_0, 'symbols_in'))
