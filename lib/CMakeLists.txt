@@ -16,6 +16,7 @@ set(ofdm_prs_ranging_dsp_sources
     DSP/prs_channel_estimator_impl.cc
     DSP/prs_csv_logger_impl.cc
     DSP/prs_position_csv_logger_impl.cc
+    DSP/prs_imu_csv_logger_impl.cc
     DSP/prs_fft_receiver_impl.cc
     DSP/prs_fft_zc_frame_detector_impl.cc
     DSP/prs_frame_detector_impl.cc
@@ -100,6 +101,7 @@ list(APPEND test_ofdm_prs_ranging_sources
     USRP/qa_prs_timed_burst_source.cc
     DSP/qa_zc_packet_utils.cc
     DSP/qa_zc_peak_detector.cc
+    DSP/qa_prs_geodesy_gpst.cc
 )
 # Anything we need to link to for the unit tests go here
 list(APPEND GR_TEST_TARGET_DEPS gnuradio-ofdm_prs_ranging)

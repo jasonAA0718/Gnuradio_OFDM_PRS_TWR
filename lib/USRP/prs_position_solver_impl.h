@@ -13,11 +13,13 @@ class prs_position_solver_impl: public  prs_position_solver{
         prs_position_solver_impl(
             const std::vector<int>& anchor_ids,
             const std::vector<std::vector<double>>& anchor_positions_m,
-            double vehicle_height_m);
+            double vehicle_height_m,
+            double min_range_std_m);
     private:
-    const std::vector<int> d_anchor_ids;
+        const std::vector<int> d_anchor_ids;
         const std::vector<std::vector<double>> d_anchor_positions_m;
         double d_vehicle_height_m;
+        double d_min_range_std_m;
         std::array<double,3> d_position;
         void handle_epoch(pmt::pmt_t msg);     
 };

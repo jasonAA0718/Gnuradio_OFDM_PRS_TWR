@@ -115,7 +115,8 @@ def main():
                          up_m=u, latitude_deg=site['lat'],
                          longitude_deg=site['lon'],
                          ground_elevation_m=site['ground'],
-                         antenna_agl_m=site['agl']))
+                         antenna_agl_m=site['agl'],
+                         antenna_ellipsoidal_height_m=site['antenna_h']))
         print(f'{str(site["anchor_id"]):>9} {e:14.4f} {n:14.4f} {u:14.4f}')
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open('w', newline='', encoding='utf-8') as fp:

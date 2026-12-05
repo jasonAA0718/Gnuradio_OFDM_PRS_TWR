@@ -21,6 +21,7 @@ void bind_prs_position_solver(py::module& m)
             py::init(&block::make),
             py::arg("anchor_ids"),
             py::arg("anchor_positions_m"),
-            py::arg("vehicle_height_m") = 0.0
+            py::arg("vehicle_height_m") = 0.0,
+            py::arg("min_range_std_m") = 0.15
         );
 }

@@ -20,29 +20,54 @@ REQUIRED_FIELDS = {"success", "reason", "x_m", "y_m", "z_m"}
 MAX_TRAIL_POINTS = 1000
 
 
-def enu_to_latlon(east, north, up, origin):
-    """Invert the survey tool's ECEF->ENU rotation, then WGS84 ECEF->LLH.
+def enu_to_wgs84_llh(east, north, up, origin):
+    """Invert the survey tool's ECEF->ENU rotation, then exact WGS84 ECEF->LLH.
 
     origin is (latitude_deg, longitude_deg, antenna_ellipsoidal_height_m).
-    Solver XYZ must use the matching survey ENU frame, normally Anchor 0.
+    Returns (latitude_deg, longitude_deg, ellipsoidal_height_m).
     """
-    if not all(math.isfinite(v) for v in (east, north, up, *origin)):
+    if len(origin) != 3 or not all(math.isfinite(v) for v in (east, north, up, *origin)):
         raise ValueError("ENU 與原點必須是有限數值")
     lat0, lon0, height0 = origin
     if not -90 <= lat0 <= 90 or not -180 <= lon0 <= 180:
         raise ValueError("ENU 原點經緯度超出範圍")
-    lat, lon = math.radians(lat0), math.radians(lon0)
-    slat, clat, slon, clon = math.sin(lat), math.cos(lat), math.sin(lon), math.cos(lon)
+    lat0_rad, lon0_rad = math.radians(lat0), math.radians(lon0)
+    slat, clat = math.sin(lat0_rad), math.cos(lat0_rad)
+    slon, clon = math.sin(lon0_rad), math.cos(lon0_rad)
     x0, y0, z0 = llh_to_ecef(lat0, lon0, height0)
     x = x0 - slon * east - slat * clon * north + clat * clon * up
     y = y0 + clon * east - slat * slon * north + clat * slon * up
     z = z0 + clat * north + slat * up
     p = math.hypot(x, y)
-    b = A * (1 - F)
-    theta = math.atan2(z * A, p * b)
-    latitude = math.atan2(z + E2 / (1 - E2) * b * math.sin(theta)**3,
-                          p - E2 * A * math.cos(theta)**3)
-    return math.degrees(latitude), math.degrees(math.atan2(y, x))
+    b = A * (1.0 - F)
+    ep2 = E2 / (1.0 - E2)
+    if p < 1e-12:
+        latitude = math.copysign(math.pi / 2.0, z)
+        longitude = 0.0
+        height = abs(z) - b
+        return math.degrees(latitude), longitude, height
+    longitude = math.degrees(math.atan2(y, x))
+    beta = math.atan2(z * A, p * b)
+    latitude = beta
+    for _ in range(5):
+        sbeta, cbeta = math.sin(beta), math.cos(beta)
+        latitude = math.atan2(z + ep2 * b * sbeta * sbeta * sbeta,
+                              p - E2 * A * cbeta * cbeta * cbeta)
+        beta = math.atan2((1.0 - F) * math.sin(latitude), math.cos(latitude))
+    slat_out, clat_out = math.sin(latitude), math.cos(latitude)
+    prime_vertical = A / math.sqrt(1.0 - E2 * slat_out * slat_out)
+    height = p * clat_out + (z + E2 * prime_vertical * slat_out) * slat_out - prime_vertical
+    return math.degrees(latitude), longitude, height
+
+
+def enu_to_latlon(east, north, up, origin):
+    """Invert the survey tool's ECEF->ENU rotation, then WGS84 ECEF->LLH (lat, lon).
+
+    origin is (latitude_deg, longitude_deg, antenna_ellipsoidal_height_m).
+    Solver XYZ must use the matching survey ENU frame, normally Anchor 0.
+    """
+    lat_deg, lon_deg, _ = enu_to_wgs84_llh(east, north, up, origin)
+    return lat_deg, lon_deg
 
 
 class PositionCsvReader:

@@ -9,7 +9,8 @@ templates:
     ofdm_prs_ranging.prs_position_solver(
         ${anchor_ids},
         ${anchor_positions_m},
-        ${vehicle_height_m}
+        ${vehicle_height_m},
+        ${min_range_std_m}
     )
 
 parameters:
@@ -27,6 +28,11 @@ parameters:
   label: Vehicle Height (m)
   dtype: real
   default: 0.0
+
+- id: min_range_std_m
+  label: Min Range Std (m)
+  dtype: real
+  default: 0.15
 
 inputs:
 - label: epoch_in

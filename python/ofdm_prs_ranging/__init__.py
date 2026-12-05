@@ -19,5 +19,12 @@ try:
 except ModuleNotFoundError:
     pass
 
-# import pure Python blocks
+# import pure Python blocks and helpers
 from .prs_text_ui import prs_text_ui
+from .uhd_utc_sync import (
+    align_usrp_zero_epoch_utc,
+    normalize_split_seconds,
+    quantize_gpst_tow_ms,
+    split_ns_to_sec_frac,
+    utc_uhd_to_gpst_tow,
+)

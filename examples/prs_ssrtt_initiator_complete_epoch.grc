@@ -47,6 +47,78 @@ blocks:
     coordinate: [912, 120.0]
     rotation: 0
     state: enabled
+- name: enu_origin
+  id: variable
+  parameters:
+    comment: WGS84 ENU origin (lat_deg, lon_deg, ellipsoidal_height_m)
+    value: load_enu_origin("/home/cnsl/Desktop/gr-ofdm_prs_ranging/tools/anchors_enu.csv")
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [912, 200.0]
+    rotation: 0
+    state: enabled
+- name: imu_log
+  id: variable
+  parameters:
+    comment: 7-column GPST TOW + WGS84 LLH + NED std CSV for IMU fusion
+    value: '"/home/cnsl/Desktop/gr-ofdm_prs_ranging/examples/CSV/complete_epoch_imu_positions.csv"'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [1104, 200.0]
+    rotation: 0
+    state: enabled
+- name: use_external_pps
+  id: variable
+  parameters:
+    comment: Set True when external 1PPS / GPSDO is connected
+    value: 'False'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [1312, 200.0]
+    rotation: 0
+    state: enabled
+- name: gps_leap_seconds
+  id: variable
+  parameters:
+    comment: GPST - UTC leap seconds
+    value: '18'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [1456, 200.0]
+    rotation: 0
+    state: enabled
+- name: fixed_height_std_m
+  id: variable
+  parameters:
+    comment: Downward 1-sigma std (m) for fixed-height 2D solver
+    value: '5.0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [1600, 200.0]
+    rotation: 0
+    state: enabled
+- name: min_range_std_m
+  id: variable
+  parameters:
+    comment: Prior floor range std (m) for 2D LS covariance
+    value: '0.15'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [1760, 200.0]
+    rotation: 0
+    state: enabled
 - name: anchor_ids
   id: variable
   parameters:
@@ -303,7 +375,7 @@ blocks:
     alias: ''
     comment: ''
     imports: import sys; sys.path.insert(0, "/home/cnsl/Desktop/gr-ofdm_prs_ranging/tools");
-      from anchor_csv_loader import load_anchor_config
+      from anchor_csv_loader import load_anchor_config, load_enu_origin
   states:
     bus_sink: false
     bus_source: false
@@ -320,8 +392,9 @@ blocks:
     anchor_positions_m: anchor_config[1]
     comment: ''
     maxoutbuf: '0'
+    min_range_std_m: min_range_std_m
     minoutbuf: '0'
-    vehicle_height_m: '0.0'
+    vehicle_height_m: anchor_config[2] if anchor_config[2] is not None else 0.0
   states:
     bus_sink: false
     bus_source: false
@@ -476,6 +549,48 @@ blocks:
     bus_source: false
     bus_structure: null
     coordinate: [2552, 1504.0]
+    rotation: 0
+    state: enabled
+- name: prs_imu_csv_logger_0
+  id: ofdm_prs_ranging_prs_imu_csv_logger
+  parameters:
+    affinity: ''
+    alias: ''
+    append: 'True'
+    comment: 7-column GPST TOW + WGS84 LLH + NED std CSV for IMU fusion
+    fixed_height_std_m: fixed_height_std_m
+    gps_leap_seconds: gps_leap_seconds
+    origin_height_m: enu_origin[2]
+    origin_lat_deg: enu_origin[0]
+    origin_lon_deg: enu_origin[1]
+    path: imu_log
+    utc_base_frac: '0.0'
+    utc_base_secs: '0'
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [2552, 1360.0]
+    rotation: 0
+    state: enabled
+- name: snippet_uhd_utc_sync
+  id: snippet
+  parameters:
+    alias: ''
+    code: |-
+      utc_secs, utc_frac = ofdm_prs_ranging.align_usrp_zero_epoch_utc(
+          self.uhd_usrp_source_0_0,
+          use_external_pps=self.use_external_pps,
+      )
+      self.prs_imu_csv_logger_0.set_utc_base(utc_secs, utc_frac)
+    comment: Single UHD Zero-Epoch clock alignment to host UTC (or 1PPS)
+    priority: '0'
+    section: main_after_init
+  states:
+    bus_sink: false
+    bus_source: false
+    bus_structure: null
+    coordinate: [88, 128.0]
     rotation: 0
     state: enabled
 - name: prs_rx_timekeeper_0
@@ -793,7 +908,7 @@ blocks:
     start_time: '-1.0'
     stream_args: ''
     stream_chans: '[]'
-    sync: sync
+    sync: none
     time_source0: ''
     time_source1: ''
     time_source2: ''
@@ -1229,7 +1344,7 @@ blocks:
     start_time: '-1.0'
     stream_args: ''
     stream_chans: '[]'
-    sync: sync
+    sync: none
     time_source0: ''
     time_source1: ''
     time_source2: ''
@@ -1385,6 +1500,8 @@ connections:
   diagnostic_in]
 - [ofdm_prs_ranging_prs_position_solver_0, position_out, cycle_summary_debug_0, print]
 - [ofdm_prs_ranging_prs_position_solver_0, position_out, prs_position_csv_logger_0,
+  position_in]
+- [ofdm_prs_ranging_prs_position_solver_0, position_out, prs_imu_csv_logger_0,
   position_in]
 - [prs_channel_estimator_0, channel_out, prs_phase_slope_estimator_0, channel_in]
 - [prs_channel_estimator_0, event_out, prs_acquisition_logger_0, frame_in]

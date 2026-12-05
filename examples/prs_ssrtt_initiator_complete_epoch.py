@@ -22,7 +22,7 @@ from gnuradio import eng_notation
 from gnuradio import ofdm_prs_ranging
 from gnuradio import uhd
 import time
-import sys; sys.path.insert(0, "/home/cnsl/Desktop/gr-ofdm_prs_ranging/tools"); from anchor_csv_loader import load_anchor_config
+import sys; sys.path.insert(0, "/home/cnsl/Desktop/gr-ofdm_prs_ranging/tools"); from anchor_csv_loader import load_anchor_config, load_enu_origin
 import threading
 
 
@@ -38,6 +38,12 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         # Variables
         ##################################################
         self.anchor_config = anchor_config = load_anchor_config("/home/cnsl/Desktop/gr-ofdm_prs_ranging/tools/anchors_enu.csv")
+        self.enu_origin = enu_origin = load_enu_origin("/home/cnsl/Desktop/gr-ofdm_prs_ranging/tools/anchors_enu.csv")
+        self.use_external_pps = use_external_pps = False
+        self.gps_leap_seconds = gps_leap_seconds = 18
+        self.fixed_height_std_m = fixed_height_std_m = 5.0
+        self.min_range_std_m = min_range_std_m = 0.15
+        self.imu_log = imu_log = "/home/cnsl/Desktop/gr-ofdm_prs_ranging/examples/CSV/complete_epoch_imu_positions.csv"
         self.tx_gain = tx_gain = 66
         self.time_delays = time_delays = [0.044, 0.051, 0.067]
         self.samp_rate = samp_rate = 30000000
@@ -63,7 +69,7 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         )
         self.uhd_usrp_source_0_0.set_subdev_spec('A:A', 0)
         self.uhd_usrp_source_0_0.set_samp_rate(samp_rate)
-        self.uhd_usrp_source_0_0.set_time_unknown_pps(uhd.time_spec(0))
+        # Single UHD Zero-Epoch clock alignment is performed in snipfcn_snippet_uhd_utc_sync
 
         self.uhd_usrp_source_0_0.set_center_freq(center_freq, 0)
         self.uhd_usrp_source_0_0.set_antenna("TX/RX", 0)
@@ -81,7 +87,7 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         )
         self.uhd_usrp_sink_0.set_subdev_spec('A:A', 0)
         self.uhd_usrp_sink_0.set_samp_rate(samp_rate)
-        self.uhd_usrp_sink_0.set_time_unknown_pps(uhd.time_spec(0))
+        # Shares motherboard timekeeper with uhd_usrp_source_0_0; do not reset twice
 
         self.uhd_usrp_sink_0.set_center_freq(center_freq, 0)
         self.uhd_usrp_sink_0.set_antenna("TX/RX", 0)
@@ -92,6 +98,17 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         self.prs_source = ofdm_prs_ranging.prs_timed_burst_source(samp_rate, 0.001, 0.1, 0.7, 1, True, True)
         self.prs_rx_timekeeper_0 = ofdm_prs_ranging.prs_rx_timekeeper(samp_rate, 0.1)
         self.prs_position_csv_logger_0 = ofdm_prs_ranging.prs_position_csv_logger("/home/cnsl/Desktop/gr-ofdm_prs_ranging/examples/CSV/complete_epoch_positions.csv", True)
+        self.prs_imu_csv_logger_0 = ofdm_prs_ranging.prs_imu_csv_logger(
+            imu_log,
+            enu_origin[0],
+            enu_origin[1],
+            enu_origin[2],
+            0,
+            0.0,
+            gps_leap_seconds,
+            fixed_height_std_m,
+            True,
+        )
         self.prs_phase_slope_estimator_0 = ofdm_prs_ranging.prs_phase_slope_estimator(samp_rate, 1.0)
         self.prs_multi_anchor_cycle_0 = ofdm_prs_ranging.prs_multi_anchor_cycle(samp_rate, anchor_ids, time_delays, receive_early_s, receive_late_s, processing_grace_s, 5.0)
         self.prs_frame_detector_0_0 = ofdm_prs_ranging.prs_fft_zc_frame_detector(samp_rate, 0.2, 10000, 1, 1, 1, 0.0, 0.00166, 0.0077, 0.5, 4096, 512, (4096-512), True)
@@ -102,7 +119,8 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         self.ofdm_prs_ranging_prs_position_solver_0 = ofdm_prs_ranging.prs_position_solver(
             anchor_config[0],
             anchor_config[1],
-            0.0
+            anchor_config[2] if anchor_config[2] is not None else 0.0,
+            min_range_std_m,
         )
         self.blocks_message_strobe_0 = blocks.message_strobe(pmt.PMT_T, 400)
 
@@ -113,6 +131,7 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
         self.msg_connect((self.blocks_message_strobe_0, 'strobe'), (self.prs_rx_timekeeper_0, 'trigger_in'))
         self.msg_connect((self.ofdm_prs_ranging_prs_position_solver_0, 'diagnostic_out'), (self.prs_position_csv_logger_0, 'diagnostic_in'))
         self.msg_connect((self.ofdm_prs_ranging_prs_position_solver_0, 'position_out'), (self.prs_position_csv_logger_0, 'position_in'))
+        self.msg_connect((self.ofdm_prs_ranging_prs_position_solver_0, 'position_out'), (self.prs_imu_csv_logger_0, 'position_in'))
         self.msg_connect((self.prs_channel_estimator_0, 'event_out'), (self.prs_acquisition_logger_0, 'frame_in'))
         self.msg_connect((self.prs_channel_estimator_0, 'channel_out'), (self.prs_phase_slope_estimator_0, 'channel_in'))
         self.msg_connect((self.prs_fft_receiver_0, 'symbols_out'), (self.prs_channel_estimator_0, 'symbols_in'))
@@ -211,8 +230,21 @@ class prs_ssrtt_initiator_complete_epoch(gr.top_block):
 
 
 
+def snipfcn_snippet_uhd_utc_sync(self):
+    utc_secs, utc_frac = ofdm_prs_ranging.align_usrp_zero_epoch_utc(
+        self.uhd_usrp_source_0_0,
+        use_external_pps=self.use_external_pps,
+    )
+    self.prs_imu_csv_logger_0.set_utc_base(utc_secs, utc_frac)
+
+
+def snippets_main_after_init(tb):
+    snipfcn_snippet_uhd_utc_sync(tb)
+
+
 def main(top_block_cls=prs_ssrtt_initiator_complete_epoch, options=None):
     tb = top_block_cls()
+    snippets_main_after_init(tb)
 
     def sig_handler(sig=None, frame=None):
         tb.stop()

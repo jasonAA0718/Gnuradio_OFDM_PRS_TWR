@@ -23,6 +23,7 @@ gr_python_install(
     FILES
     __init__.py
     prs_text_ui.py
+    uhd_utc_sync.py
     DESTINATION ${GR_PYTHON_DIR}/gnuradio/ofdm_prs_ranging)
 
 ########################################################################
@@ -57,6 +58,9 @@ set_tests_properties(qa_prs_zc_frame_sync
 
 GR_ADD_TEST(qa_prs_position_logging ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_prs_position_logging.py)
 set_tests_properties(qa_prs_position_logging PROPERTIES ENVIRONMENT "XDG_CACHE_HOME=/tmp")
+
+GR_ADD_TEST(qa_prs_imu_csv_logger ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_prs_imu_csv_logger.py)
+set_tests_properties(qa_prs_imu_csv_logger PROPERTIES ENVIRONMENT "XDG_CACHE_HOME=/tmp")
 
 GR_ADD_TEST(qa_prs_anchor_cfo ${PYTHON_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/qa_prs_anchor_cfo.py)
 set_tests_properties(qa_prs_anchor_cfo PROPERTIES ENVIRONMENT "XDG_CACHE_HOME=/tmp")

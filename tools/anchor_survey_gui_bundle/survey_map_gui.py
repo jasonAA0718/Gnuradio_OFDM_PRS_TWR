@@ -27,7 +27,7 @@ from position_csv_reader import PositionCsvReader, MAX_TRAIL_POINTS, enu_to_latl
 APP_TITLE = "GNSS / SDR 站點 Survey · LLH → ENU"
 INPUT_HEADERS = ["anchor_id", "latitude_deg", "longitude_deg", "ground_elevation_m", "antenna_agl_m"]
 OUTPUT_HEADERS = ["anchor_id", "east_m", "north_m", "up_m", "latitude_deg", "longitude_deg",
-                  "ground_elevation_m", "antenna_agl_m"]
+                  "ground_elevation_m", "antenna_agl_m", "antenna_ellipsoidal_height_m"]
 CACHE_DIR = Path.home() / ".cache" / "prs_anchor_survey" / "osm"
 OSM_URL = "https://tile.openstreetmap.org/{z}/{x}/{y}.png"
 USER_AGENT = "PRSAnchorSurvey/1.0 (educational SDR field survey; normal viewport-only requests)"
@@ -115,7 +115,8 @@ def convert_sites_to_enu(sites, geoid=0.0):
         e, n, u = ecef_to_enu(xyz, xyz0, origin["lat"], origin["lon"])
         rows.append({"anchor_id": s["id"], "east_m": e, "north_m": n, "up_m": u,
                      "latitude_deg": s["lat"], "longitude_deg": s["lon"],
-                     "ground_elevation_m": s["ground"], "antenna_agl_m": s["agl"]})
+                     "ground_elevation_m": s["ground"], "antenna_agl_m": s["agl"],
+                     "antenna_ellipsoidal_height_m": h})
     return rows
 
 

@@ -23,7 +23,8 @@ public:
     static sptr make(
         const std::vector<int>& anchor_ids,
         const std::vector<std::vector<double>>& anchor_positions_m,
-        double vehicle_height_m);
+        double vehicle_height_m = 0.0,
+        double min_range_std_m = 0.15);
 };
 
 } // namespace ofdm_prs_ranging

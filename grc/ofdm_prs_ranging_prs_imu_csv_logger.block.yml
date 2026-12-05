@@ -1,0 +1,84 @@
+id: ofdm_prs_ranging_prs_imu_csv_logger
+label: PRS IMU CSV Logger
+category: '[ofdm_prs_ranging]'
+
+templates:
+  imports: from gnuradio import ofdm_prs_ranging
+  make: |-
+    ofdm_prs_ranging.prs_imu_csv_logger(
+        ${path},
+        ${origin_lat_deg},
+        ${origin_lon_deg},
+        ${origin_height_m},
+        ${utc_base_secs},
+        ${utc_base_frac},
+        ${gps_leap_seconds},
+        ${fixed_height_std_m},
+        ${append}
+    )
+
+parameters:
+- id: path
+  label: CSV Path
+  dtype: string
+  default: '"prs_imu_positions.csv"'
+
+- id: origin_lat_deg
+  label: ENU Origin Latitude (deg)
+  dtype: real
+  default: 0.0
+
+- id: origin_lon_deg
+  label: ENU Origin Longitude (deg)
+  dtype: real
+  default: 0.0
+
+- id: origin_height_m
+  label: ENU Origin Ellipsoidal Height (m)
+  dtype: real
+  default: 0.0
+
+- id: utc_base_secs
+  label: Boot UTC Base Seconds (int64)
+  dtype: raw
+  default: '0'
+
+- id: utc_base_frac
+  label: Boot UTC Base Fractional Seconds
+  dtype: real
+  default: 0.0
+
+- id: gps_leap_seconds
+  label: GPS Leap Seconds (GPST - UTC)
+  dtype: int
+  default: 18
+
+- id: fixed_height_std_m
+  label: Fixed Height Std Down (m)
+  dtype: real
+  default: 5.0
+
+- id: append
+  label: Append
+  dtype: bool
+  default: 'True'
+
+inputs:
+- label: position_in
+  domain: message
+
+outputs: []
+
+documentation: |-
+  Standardized 7-column loosely-coupled IMU fusion CSV logger:
+    time,lat,lon,elevation,posstdN,posstdE,posstdD
+
+  Connect prs_position_solver position_out to position_in.
+  - time: GPST Time-of-Week [0, 604800) in seconds (%.3f), computed from split
+    (utc_base_secs, utc_base_frac) + UHD mean T4 + gps_leap_seconds.
+  - lat, lon: WGS84 degrees (%.9f).
+  - elevation: WGS84 ellipsoidal height in meters (%.3f), matching survey ENU origin.
+  - posstdN, posstdE: 1-sigma North (y) and East (x) position std in meters (%.5f).
+  - posstdD: Conservative vertical Down 1-sigma std (%.5f, default 5.00000 m).
+
+file_format: 1
